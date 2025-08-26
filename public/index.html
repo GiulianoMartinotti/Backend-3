@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mocks</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+            margin: 24px;
+        }
+
+        h1 {
+            margin-bottom: 8px;
+        }
+
+        .grid {
+            display: grid;
+            gap: 16px;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        }
+
+        .card {
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th,
+        td {
+            border-bottom: 1px solid #eee;
+            padding: 8px;
+            text-align: left;
+            font-size: 14px;
+        }
+
+        th {
+            background: #fafafa;
+        }
+
+        .muted {
+            color: #6b7280;
+            font-size: 12px;
+        }
+
+        .row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        input[type="number"] {
+            width: 96px;
+            padding: 6px 8px;
+        }
+
+        button {
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            background: #fff;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #f5f5f5;
+        }
+
+        .ok {
+            color: #059669;
+        }
+
+        .error {
+            color: #dc2626;
+        }
+
+        .counts {
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Mocks API</h1>
+    <p class="muted">Dashboard para generar y listar usuarios y mascotas desde la API.</p>
+
+    <div class="card">
+        <h2>Generar datos</h2>
+        <form id="genForm" class="row">
+            <label>Usuarios: <input id="usersInput" type="number" min="0" value="10" /></label>
+            <label>Pets: <input id="petsInput" type="number" min="0" value="15" /></label>
+            <button type="submit">Generar e insertar</button>
+            <span id="genMsg" class="muted"></span>
+        </form>
+    </div>
+
+    <div class="grid" style="margin-top:16px">
+        <div class="card">
+            <div class="row" style="justify-content:space-between">
+                <h2 style="margin:0">Usuarios</h2>
+                <div class="counts"><span id="usersCount">0</span> total</div>
+            </div>
+            <div style="overflow:auto; max-height: 420px;">
+                <table id="usersTable">
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Email</th>
+                            <th>Rol</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="row" style="margin-top:8px">
+                <button id="refreshUsers">Actualizar</button>
+            </div>
+            <p class="muted">GET /api/users</p>
+        </div>
+
+        <div class="card">
+            <div class="row" style="justify-content:space-between">
+                <h2 style="margin:0">Pets</h2>
+                <div class="counts"><span id="petsCount">0</span> total</div>
+            </div>
+            <div style="overflow:auto; max-height: 420px;">
+                <table id="petsTable">
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Especie</th>
+                            <th>Adoptado</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="row" style="margin-top:8px">
+                <button id="refreshPets">Actualizar</button>
+            </div>
+            <p class="muted">GET /api/pets</p>
+        </div>
+    </div>
+
+    <script>
+        const el = s => document.querySelector(s);
+
+        async function fetchJSON(url, opts) {
+            const res = await fetch(url, opts);
+            const txt = await res.text();
+            try { return { ok: res.ok, status: res.status, data: JSON.parse(txt) }; }
+            catch { return { ok: res.ok, status: res.status, data: txt }; }
+        }
+
+        async function loadUsers() {
+            const { ok, data } = await fetchJSON('/api/users');
+            const rows = Array.isArray(data?.payload) ? data.payload : [];
+            el('#usersCount').textContent = rows.length;
+            const tbody = el('#usersTable tbody');
+            tbody.innerHTML = rows.map(u => `
+        <tr>
+        <td>${(u.first_name ?? '')} ${(u.last_name ?? '')}</td>
+        <td>${u.email ?? ''}</td>
+        <td>${u.role ?? ''}</td>
+        </tr>
+    `).join('');
+        }
+
+        async function loadPets() {
+            const { ok, data } = await fetchJSON('/api/pets');
+            const rows = Array.isArray(data?.payload) ? data.payload : [];
+            el('#petsCount').textContent = rows.length;
+            const tbody = el('#petsTable tbody');
+            tbody.innerHTML = rows.map(p => `
+        <tr>
+        <td>${p.name ?? ''}</td>
+        <td>${p.species ?? ''}</td>
+        <td>${p.adopted ? 'Sí' : 'No'}</td>
+        </tr>`).join('');
+        }
+
+        el('#genForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            el('#genMsg').textContent = 'Generando...';
+            el('#genMsg').className = 'muted';
+
+            const users = Number(el('#usersInput').value || 0);
+            const pets = Number(el('#petsInput').value || 0);
+
+            const { ok, status, data } = await fetchJSON('/api/mocks/generateData', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ users, pets })
+            });
+
+            if (ok) {
+                el('#genMsg').textContent = `OK: insertados users=${data?.inserted?.users ?? 0}, pets=${data?.inserted?.pets ?? 0}`;
+                el('#genMsg').className = 'ok';
+                await loadUsers();
+                await loadPets();
+            } else {
+                el('#genMsg').textContent = `Error ${status}: ${typeof data === 'string' ? data : (data?.error || 'Unknown')}`;
+                el('#genMsg').className = 'error';
+            }
+        });
+
+        el('#refreshUsers').addEventListener('click', loadUsers);
+        el('#refreshPets').addEventListener('click', loadPets);
+
+
+        loadUsers();
+        loadPets();
+    </script>
+</body>
+
+</html>
